@@ -26,6 +26,8 @@ import org.json.JSONException;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @ReactModule(name = RNSqlite2Module.NAME)
 public class RNSqlite2Module extends ReactContextBaseJavaModule {
@@ -33,7 +35,7 @@ public class RNSqlite2Module extends ReactContextBaseJavaModule {
 
   private final ReactApplicationContext reactContext;
 
-  private static final boolean DEBUG_MODE = false;
+  private static final boolean DEBUG_MODE = true;
 
   private static final String TAG = RNSqlite2Module.class.getSimpleName();
 
@@ -328,6 +330,16 @@ public class RNSqlite2Module extends ReactContextBaseJavaModule {
   }
   private static boolean isPragmaQuery(String str) {
     return startsWithCaseInsensitive(str, "pragma");
+  }
+
+  private static final Pattern RETURNING_PATTERN = Pattern.compile("\\breturning\\b", Pattern.CASE_INSENSITIVE);
+  private static boolean isReturning(String str) {
+    if (str == null || str.trim().isEmpty()) {
+      return false;
+    }
+
+    Matcher matcher = RETURNING_PATTERN.matcher(sql);
+    return matcher.find();
   }
   private static boolean isInsert(String str) {
     return startsWithCaseInsensitive(str, "insert");
