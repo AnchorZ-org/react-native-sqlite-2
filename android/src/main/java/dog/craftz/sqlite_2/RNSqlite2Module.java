@@ -26,6 +26,8 @@ import org.json.JSONException;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @ReactModule(name = RNSqlite2Module.NAME)
 public class RNSqlite2Module extends ReactContextBaseJavaModule {
@@ -33,7 +35,7 @@ public class RNSqlite2Module extends ReactContextBaseJavaModule {
 
   private final ReactApplicationContext reactContext;
 
-  private static final boolean DEBUG_MODE = false;
+  private static final boolean DEBUG_MODE = true;
 
   private static final String TAG = RNSqlite2Module.class.getSimpleName();
 
@@ -43,6 +45,8 @@ public class RNSqlite2Module extends ReactContextBaseJavaModule {
 
   private static final Map<String, SQLiteDatabase> DATABASES = new HashMap<String, SQLiteDatabase>();
   private static final Map<String, Handler> HANDLERS = new HashMap<String, Handler>();
+
+  private static final Pattern RETURNING_PATTERN = Pattern.compile("\\breturning\\b", Pattern.CASE_INSENSITIVE);
 
   /**
    * Linked activity
@@ -93,7 +97,7 @@ public class RNSqlite2Module extends ReactContextBaseJavaModule {
             String sql = sqlQuery.getString(0);
             ReadableArray queryArgs = sqlQuery.getArray(1);
             try {
-              if (isSelectQuery(sql)) {
+              if (isSelectQuery(sql) || isReturning(sql)) {
                 results[i] = doSelectInBackgroundAndPossiblyThrow(sql, queryArgs, db);
               } else if (isPragmaQuery(sql)) {
                 results[i] = doPragmaInBackgroundAndPossiblyThrow(sql, queryArgs, db);
@@ -193,7 +197,6 @@ public class RNSqlite2Module extends ReactContextBaseJavaModule {
         }
         rows[i] = row;
       }
-      debug("returning %d rows", numRows);
       return new SQLitePLuginResult(rows, columnNames, 0, 0, null);
     } finally {
       if (cursor != null) {
@@ -202,9 +205,8 @@ public class RNSqlite2Module extends ReactContextBaseJavaModule {
     }
   }
 
-  // do a select operation
+  // do a select/returning operation
   private SQLitePLuginResult doSelectInBackgroundAndPossiblyThrow(String sql, ReadableArray queryArgs, SQLiteDatabase db) {
-    debug("\"all\" query: %s", sql);
     Cursor cursor = null;
     try {
       String[] bindArgs = convertParamsToStringArray(queryArgs);
@@ -223,7 +225,6 @@ public class RNSqlite2Module extends ReactContextBaseJavaModule {
         }
         rows[i] = row;
       }
-      debug("returning %d rows", numRows);
       return new SQLitePLuginResult(rows, columnNames, 0, 0, null);
     } finally {
       if (cursor != null) {
@@ -337,6 +338,15 @@ public class RNSqlite2Module extends ReactContextBaseJavaModule {
   }
   private static boolean isDelete(String str) {
     return startsWithCaseInsensitive(str, "delete");
+  }
+  private static boolean isReturning(String str) {
+      // null や空文字列の場合は false を返す
+      if (str == null || str.trim().isEmpty()) {
+          return false;
+      }
+
+      Matcher matcher = RETURNING_PATTERN.matcher(str);
+      return matcher.find();
   }
 
   // identify an "insert"/"select" query more efficiently than with a Pattern
